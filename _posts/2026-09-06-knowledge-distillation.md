@@ -2,9 +2,10 @@
 layout: post
 title: ! 'Knowledge Distillation'
 tags: ["Large Language Model (LLM)"]
-last_modified_at: 2026/12/10 18:35:03
+last_modified_at: 2026/12/10 22:17:54
 last_modified_history:
-  - 2026/11/12 On-Policy 추가
+  - 2026/12/10 On-Policy KD, SDFT 예제 추가
+  - 2026/11/12 On-Policy 내용 추가
   - 2026/09/06 초안 작성
 ---
 
@@ -18,7 +19,7 @@ Distilling the Knowledge in a Neural Network 논문을 다시 읽으며 knowledg
   - [코드 구현](#코드-구현)
 - [실험](#실험)
 - [MSE와 비교](#mse와-비교)
-- [On-Policy와 비교](#on-policy와-비교)
+- [On-Policy의 Reverse KL과 비교](#on-policy의-reverse-kl과-비교)
 - [부록: Self-Distillation Fine Tuning](#부록-self-distillation-fine-tuning)
 
 
@@ -185,7 +186,7 @@ distillation 자체가 목적이라면 복잡한 구현 없이 이처럼 두 log
 
 참고로 상단에 soft_loss 코드에서 T를 높이면 KL은 logit MSE에 가까워지고 1 이하로 낮출수록 정답 클래스 위주로 학습하게 됩니다.
 
-# On-Policy와 비교
+# On-Policy의 Reverse KL과 비교
 
 Hinton KD의 soft loss는 teacher 분포 p에 대한 cross-entropy이고, On-Policy KD는 student 분포 q에 대한 reverse KL입니다.
 
@@ -211,10 +212,18 @@ elif on_policy:
 soft_loss = (T**2) * C
 ```
 
+아울러 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것이 On-Policy KD입니다. 이처럼 student rolllouts를 이용해 reverse KL을 구해 학습하는 On-Policy KD는 다음과 같이 훨씬 더 좋은 성능을 기대할 수 있습니다.
+
+<img src="https://raw.githubusercontent.com/likejazz/knowledge-distillation/refs/heads/master/onpolicy_seq_comparison.png" widtgh="70%">
+
+on-policy로 학습하는 경우 student의 consistency가 거의 teacher까지 근접하는 것을 확인할 수 있습니다.
+
+<https://github.com/likejazz/knowledge-distillation>
+
 # 부록: Self-Distillation Fine Tuning
 
-아울러 위 샘플 코드에는 표현되어 있지 않지만 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것이 On-Policy Distillation입니다.
+이를 응용해 SFT에서 On-Policy KD를 접목한 SDFT가 있습니다.
 
 <img src="https://github.com/user-attachments/assets/4104fa36-a733-462b-9aae-63d496a76e50" width="70%">
 
-SDFT 또한 student 역할을 하는 모델이 생성한 시퀀스 (on-policy)를 프롬프트에 정답과 함께 teacher 모델에 제시하여 두 logits의 reverse KL을 구한뒤 학습하는 방식인 SDFT가 있고, 이렇게 하면 naive SFT에 비해 Catastrophic  Forgetting 문제가 확연히 줄어듭니다.
+student 역할을 하는 모델이 생성한 시퀀스 (on-policy)를 프롬프트에 정답과 함께 teacher 모델에 제시하여, 두 logits의 reverse KL을 구한 뒤 학습하는 방식입니다. 이렇게 SDFT를 할 경우 naive SFT에 비해 Catastrophic Forgetting 문제가 확연히 줄어듭니다.
