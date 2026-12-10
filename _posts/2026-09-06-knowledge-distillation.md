@@ -2,7 +2,7 @@
 layout: post
 title: ! 'Knowledge Distillation'
 tags: ["Large Language Model (LLM)"]
-last_modified_at: 2026/11/12 20:35:09
+last_modified_at: 2026/12/10 18:35:03
 last_modified_history:
   - 2026/11/12 On-Policy 추가
   - 2026/09/06 초안 작성
@@ -19,6 +19,7 @@ Distilling the Knowledge in a Neural Network 논문을 다시 읽으며 knowledg
 - [실험](#실험)
 - [MSE와 비교](#mse와-비교)
 - [On-Policy와 비교](#on-policy와-비교)
+- [부록: Self-Distillation Fine Tuning](#부록-self-distillation-fine-tuning)
 
 
 # 개요
@@ -209,3 +210,11 @@ elif on_policy:
 
 soft_loss = (T**2) * C
 ```
+
+# 부록: Self-Distillation Fine Tuning
+
+아울러 위 샘플 코드에는 표현되어 있지 않지만 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것이 On-Policy Distillation입니다.
+
+<img src="https://github.com/user-attachments/assets/4104fa36-a733-462b-9aae-63d496a76e50" width="70%">
+
+SDFT 또한 student 역할을 하는 모델이 생성한 시퀀스 (on-policy)를 프롬프트에 정답과 함께 teacher 모델에 제시하여 두 logits의 reverse KL을 구한뒤 학습하는 방식인 SDFT가 있고, 이렇게 하면 naive SFT에 비해 Catastrophic  Forgetting 문제가 확연히 줄어듭니다.

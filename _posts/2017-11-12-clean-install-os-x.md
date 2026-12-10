@@ -2,7 +2,7 @@
 layout: post
 title: macOS 설치 프로그램 정리
 tags: Productivity
-last_modified_at: 2026/07/10 01:48:39
+last_modified_at: 2026/12/09 14:49:22
 last_modified_history:
   - 2026/06/19 맥북 네오 구매
   - 2026/02/19 iTerm2 단축키 추가
@@ -133,8 +133,10 @@ last_modified_history:
 - Wi-Fi의 신호 세기를 파악하는데 **Wi-Fi Explorer Lite**가 유용하다. `$ mas install 1408727408`
 - 토렌트 앱은 최근 **Folx**로 변경했다. 윈도우 시절부터 uTorrent를 사용해오다 최근에는 토렌트 자체를 거의 사용하지 않는다. 유료 버전은 QoS 기능을 제공하지만 무료로도 충분하다.
 - 프리젠테이션을 할 때 **Screen Cursor**가 유용하다. `$ mas install 1577211880`
-- 주소록(전화번호)은 네이버 주소록에 백업한 다음에 Contacts를 iCloud로 모든 기기에 동기화한다.
-- 문서 공유 시 **iCloud Drive**를 사용한다. 무엇보다 최신 앱들이 iCloud Drive 저장 기능을 제공한다. 하지만 문서 저장 용도와 Find My Mac을 제외한 다른 iCloud 기능은 사용하지 않는다.
+- **iCloud**는 일부 필요한 항목만 동기화한다. (특히 시스템 iCloud Backup과 Photos는 절대 동기화하지 않는다. 무료 용량을 초과한다.)
+  - iCloud Drive, Passwords & Keychain (쓰진 않지만 동기화만), Health
+  - 주소록(전화번호)은 네이버 주소록에 백업한 다음에 Contacts를 동기화한다.
+  - Reminder, Journal, Find My
 - 사진 자료가 무료 용량을 초과하여 **Google One(유료)**을 구독한다.
 - 오랫동안 **Google Drive**에 문서를 보관해왔으며, 최근에는 백업 파일도 함께 보관하고 있다.
 - 문서의 작성과 보관은 **GitHub Pages**를 이용한다. 지식 저장소로 활용하고 있으며, **MathJax**를 이용한 수식 지원도 좋다. 위키도 좋지만 수식을 지원하지 않기 때문에 페이지를 별도로 사용한다.
