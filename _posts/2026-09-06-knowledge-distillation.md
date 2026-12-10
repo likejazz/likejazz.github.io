@@ -2,7 +2,7 @@
 layout: post
 title: ! 'Knowledge Distillation'
 tags: ["Large Language Model (LLM)"]
-last_modified_at: 2026/12/10 22:17:54
+last_modified_at: 2026/12/11 02:05:30
 last_modified_history:
   - 2026/12/10 On-Policy KD, SDFT 예제 추가
   - 2026/11/12 On-Policy 내용 추가
@@ -10,7 +10,7 @@ last_modified_history:
 ---
 
 <div class="message">
-Distilling the Knowledge in a Neural Network 논문을 다시 읽으며 knowledge distillation의 수식을 정리하고, 이를 PyTorch 코드로 옮겨 수식과 코드가 어떻게 대응되는지 한 줄씩 확인해봅니다. 온도 T를 적용한 softmax부터 soft target에 대한 cross entropy, T² 보정까지 논문의 흐름을 그대로 따라가며 구현합니다.
+Distilling the Knowledge in a Neural Network 논문을 다시 읽으며 Knowledge Distillation의 수식을 정리하고, 이를 PyTorch 코드로 옮겨 수식과 코드가 어떻게 대응되는지 한 줄씩 확인해봅니다. 온도 T를 적용한 softmax부터 soft target에 대한 cross entropy, T² 보정까지 논문의 흐름을 그대로 따라가며 구현합니다.
 </div>
 
 - [개요](#개요)
@@ -25,19 +25,23 @@ Distilling the Knowledge in a Neural Network 논문을 다시 읽으며 knowledg
 
 # 개요
 
-[이동수 대표님의 글](https://www.facebook.com/dongsoo.lee.104/posts/pfbid022uG2gf5KXjRdpfAWabzqPH3Fc8ZeX6ghFTsLtmtTVip8GFBSPd4tH5JkVBkWggvQl)을 읽다가 distillation 수식이 잘 기억나지 않아 논문을 다시 읽었고, 읽는 김에 코드로도 함께 구현해봤습니다. 논문의 수식과 알고리즘을 정리하고 실행 과정을 차트로 시각화했는데, 무엇보다 수식과 코드를 정확히 일치시키는 데 가장 많은 시간을 들였습니다. 물론 코딩 어시스턴트의 도움을 많이 받았지만 완성도를 높이는 마무리 작업은 Cursor로 전체 코드를 직접 꼼꼼히 리뷰하며 진행했습니다. 그렇게 해야 제가 원하는 결과물이 나오기 때문이죠. 어시스턴트에 모든 걸 맡겼다면 아마 이 정도 결과는 나오지 않았을 겁니다. 사람이 완전히 이해하고 책임지는 코드로 내놓는 결과물은 여전히 가치가 있고, 이렇게 정리해둔 지식은 앞으로도 두고두고 참조할 수 있습니다.
+[이동수님의 글](https://www.facebook.com/dongsoo.lee.104/posts/pfbid022uG2gf5KXjRdpfAWabzqPH3Fc8ZeX6ghFTsLtmtTVip8GFBSPd4tH5JkVBkWggvQl)을 읽다가 distillation 수식이 잘 기억나지 않아 논문을 다시 읽었고, 읽는 김에 코드로도 함께 구현해봤습니다. 논문의 수식과 알고리즘을 정리하고 실행 과정을 차트로 시각화했는데, 무엇보다 수식과 코드를 정확히 일치시키는 데 가장 많은 시간을 들였습니다. 물론 코딩 어시스턴트의 도움을 많이 받았지만 완성도를 높이는 마무리 작업은 Cursor로 직접 전체 코드를 꼼꼼히 리뷰하며 진행했습니다. 무엇보다 어시스턴트를 활용해도 최종 결과물은 이해하기 위해 많은 시간을 들였습니다. 그렇게 머릿속에 정리해두어야 앞으로도 두고두고 참조할 수 있기 때문이죠.
+
+그렇다면 Knowledge Distillation에 대해 하나씩 살펴보겠습니다.
 
 # 구조
 
 <img src="https://github.com/user-attachments/assets/ac232fd6-513d-47b0-8d4a-41c59dafdf6f" width="60%">
 
-원래 비전 분야에서 시작된 알고리즘이다 보니 이미지 분류 예시가 많지만, LLM에도 동일하게 적용할 수 있습니다. 다만 LLM에서는 hard loss를 계산할 때 true label 대신 teacher token을 사용한다는 차이가 있는데, 이 부분은 아래 Raschka의 그림이 더 도움이 될 것 같습니다.
+원래 비전 분야에서 시작된 알고리즘이다 보니 이미지 분류 예시가 많지만, LLM에도 동일하게 적용할 수 있습니다. 다만 LLM에서는 hard distill을 할 때 true label 대신 teacher token을 사용한다는 차이가 있는데, 이 부분은 아래 Raschka의 그림이 더 도움이 될 것 같습니다.
 
 <img src="https://github.com/user-attachments/assets/3dc3de2a-e5a2-4652-a2ff-0d26fe7b8c15" width="80%">
 
+여기서는 soft distill을 구현하는 부분을 살펴보겠습니다.
+
 ## 논문 수식
 
-그렇다면 *Distilling the Knowledge in a Neural Network*[^fn-paper] (Hinton et al., 2015) 논문의 수식부터 하나씩 살펴보겠습니다.
+먼저 *Distilling the Knowledge in a Neural Network*[^fn-paper] (Hinton et al., 2015) 논문의 수식부터 하나씩 살펴보겠습니다.
 
 [^fn-paper]: <https://arxiv.org/abs/1503.02531>
 
@@ -152,6 +156,21 @@ tensor([1.2475, 1.4799])
 
 다만 정답이 일치해도, 심지어 logit이 완전히 동일해도 loss가 0이 되지는 않습니다. cross entropy의 최솟값은 0이 아니라 p 자체의 entropy이기 때문입니다. entropy는 변별력이 클수록 줄어듭니다.
 
+이 차이를 빼면 KL divergence가 됩니다. cross entropy는 p의 entropy와 forward KL의 합으로 분해할 수 있습니다.
+
+$$C = -\sum_i p_i \log q_i = H(p) + \mathrm{KL}(p \,\|\, q)$$
+
+teacher는 고정되어 있으므로 H(p)는 student 입장에서 상수이고, z에 대한 gradient는 C와 KL이 완전히 같습니다. 즉 위에 수식 (2)는 KL에 대해서도 그대로 성립하며 논문은 cross entropy로 표기했지만 실제로는 forward KL을 최소화하는 것과 같습니다.
+
+```python
+>>> H = -(p * p.log()).sum(dim=-1)                 # tensor([0.6994, 0.4343])
+>>> C = -(p * log_q).sum(dim=-1)                   # tensor([0.9835, 1.0706])
+>>> (p * (p.log() - log_q)).sum(dim=-1)            # KL
+tensor([0.2841, 0.6363])                           # = C - H
+```
+
+KL은 student가 teacher와 완전히 같아지면 0이 되므로 loss 값으로 해석하기에는 더 직관적입니다. 그래서 실제 구현에서는 `F.kl_div`를 주로 사용합니다. (아래에서 구현 코드를 다시 보겠습니다)
+
 마지막으로 온도가 높을 때 gradient가 지나치게 작아지지 않도록 C에 $$T^2$$을 곱해 보정합니다. 수식 (4)에 등장하는 $$1/T^2$$ 항을 상쇄하는 것이죠.
 
 ```python
@@ -188,7 +207,7 @@ distillation 자체가 목적이라면 복잡한 구현 없이 이처럼 두 log
 
 # On-Policy의 Reverse KL과 비교
 
-Hinton KD의 soft loss는 teacher 분포 p에 대한 cross-entropy이고, On-Policy KD는 student 분포 q에 대한 reverse KL입니다.
+Hinton KD의 soft loss는 teacher 분포 p에 대한 cross-entropy(=forward KL)이고, On-Policy KD는 student 분포 q에 대한 reverse KL입니다.
 
 $$\mathrm{KL}(q \,\|\, p) = \sum_i q_i \left( \log q_i - \log p_i \right)$$
 
@@ -214,9 +233,9 @@ soft_loss = (T**2) * C
 
 아울러 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것이 On-Policy KD입니다. 이처럼 student rolllouts를 이용해 reverse KL을 구해 학습하는 On-Policy KD는 다음과 같이 훨씬 더 좋은 성능을 기대할 수 있습니다.
 
-<img src="https://raw.githubusercontent.com/likejazz/knowledge-distillation/refs/heads/master/onpolicy_seq_comparison.png" widtgh="70%">
+<img src="https://raw.githubusercontent.com/likejazz/knowledge-distillation/refs/heads/master/onpolicy_seq_comparison.png" width="70%">
 
-on-policy로 학습하는 경우 student의 consistency가 거의 teacher까지 근접하는 것을 확인할 수 있습니다.
+on-policy로 학습하는 경우 student의 consistency가 처음에는 요동치지만 얼마 지나지 않아 잘 학습되어 거의 teacher까지 근접하는 것을 확인할 수 있습니다.
 
 <https://github.com/likejazz/knowledge-distillation>
 
