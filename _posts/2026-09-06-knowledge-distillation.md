@@ -2,7 +2,7 @@
 layout: post
 title: ! 'Knowledge Distillation'
 tags: ["Large Language Model (LLM)"]
-last_modified_at: 2026/12/11 02:05:30
+last_modified_at: 2026/12/11 18:27:13
 last_modified_history:
   - 2026/12/10 On-Policy KD, SDFT 예제 추가
   - 2026/11/12 On-Policy 내용 추가
@@ -156,20 +156,9 @@ tensor([1.2475, 1.4799])
 
 다만 정답이 일치해도, 심지어 logit이 완전히 동일해도 loss가 0이 되지는 않습니다. cross entropy의 최솟값은 0이 아니라 p 자체의 entropy이기 때문입니다. entropy는 변별력이 클수록 줄어듭니다.
 
-이 차이를 빼면 KL divergence가 됩니다. cross entropy는 p의 entropy와 forward KL의 합으로 분해할 수 있습니다.
+이 차이를 빼면 KL divergence가 됩니다. cross entropy는 p의 entropy와 forward KL의 합으로 분해할 수 있습니다. 수식 (2)는 KL에 대해서도 그대로 성립하며 논문은 cross entropy로 표기하고 kl을 언급하지 않았지만 실제로는 forward KL을 최소화하는 것과 같습니다.
 
-$$C = -\sum_i p_i \log q_i = H(p) + \mathrm{KL}(p \,\|\, q)$$
-
-teacher는 고정되어 있으므로 H(p)는 student 입장에서 상수이고, z에 대한 gradient는 C와 KL이 완전히 같습니다. 즉 위에 수식 (2)는 KL에 대해서도 그대로 성립하며 논문은 cross entropy로 표기했지만 실제로는 forward KL을 최소화하는 것과 같습니다.
-
-```python
->>> H = -(p * p.log()).sum(dim=-1)                 # tensor([0.6994, 0.4343])
->>> C = -(p * log_q).sum(dim=-1)                   # tensor([0.9835, 1.0706])
->>> (p * (p.log() - log_q)).sum(dim=-1)            # KL
-tensor([0.2841, 0.6363])                           # = C - H
-```
-
-KL은 student가 teacher와 완전히 같아지면 0이 되므로 loss 값으로 해석하기에는 더 직관적입니다. 그래서 실제 구현에서는 `F.kl_div`를 주로 사용합니다. (아래에서 구현 코드를 다시 보겠습니다)
+$$C = -\sum_i p_i \log q_i = \underbrace{-\sum_i p_i \log p_i}_{H(p)} + \underbrace{\sum_i p_i \log \frac{p_i}{q_i}}_{\mathrm{KL}(p\,\|\,q)}$$
 
 마지막으로 온도가 높을 때 gradient가 지나치게 작아지지 않도록 C에 $$T^2$$을 곱해 보정합니다. 수식 (4)에 등장하는 $$1/T^2$$ 항을 상쇄하는 것이죠.
 
@@ -231,11 +220,11 @@ elif on_policy:
 soft_loss = (T**2) * C
 ```
 
-아울러 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것이 On-Policy KD입니다. 이처럼 student rolllouts를 이용해 reverse KL을 구해 학습하는 On-Policy KD는 다음과 같이 훨씬 더 좋은 성능을 기대할 수 있습니다.
+아울러 시퀀스에 매우 중요한 차이점이 있습니다. 데이터 분포가 고정 데이터셋이나 teacher가 생성한 시퀀스 (off-policy)를 이용하는 것은 Hinton KD이고, student가 직접 생성한 시퀀스를 이용하는 것은 On-Policy KD입니다. 이처럼 student rolllouts를 이용해 reverse KL을 구해 학습하는 On-Policy KD는 다음과 같이 훨씬 더 좋은 성능을 기대할 수 있습니다.
 
 <img src="https://raw.githubusercontent.com/likejazz/knowledge-distillation/refs/heads/master/onpolicy_seq_comparison.png" width="70%">
 
-on-policy로 학습하는 경우 student의 consistency가 처음에는 요동치지만 얼마 지나지 않아 잘 학습되어 거의 teacher까지 근접하는 것을 확인할 수 있습니다.
+on-policy와 reverse KL로 학습하는 경우 student의 consistency가 처음에는 요동치지만 얼마 지나지 않아 잘 학습되어 거의 teacher까지 근접하는 것을 확인할 수 있습니다. 반면 on-policy로 학습해도 forward KL로 학습하면 기대만큼 consistency가 상승하지 않습니다. 따라서 on-policy와 reverse KL이 둘 다 중요함을 확인할 수 있습니다.
 
 <https://github.com/likejazz/knowledge-distillation>
 
