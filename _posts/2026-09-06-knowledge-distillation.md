@@ -2,7 +2,7 @@
 layout: post
 title: ! 'Knowledge Distillation'
 tags: ["Large Language Model (LLM)"]
-last_modified_at: 2026/12/11 18:27:13
+last_modified_at: 2026/12/13 12:57:41
 last_modified_history:
   - 2026/12/10 On-Policy KD, SDFT 예제 추가
   - 2026/11/12 On-Policy 내용 추가
@@ -77,6 +77,8 @@ $$(∑_j z_j = ∑_j v_j = 0)$$ 수식 (3)은 다음과 같이 단순화
 $$
 \frac{\partial C}{\partial z_i} \approx \frac{1}{NT^2}\left( z_i - v_i \right)
 $$
+
+즉 T가 높을수록 distillation은 logit MSE에 가까워집니다.
 
 ## 코드 구현
 
@@ -156,7 +158,7 @@ tensor([1.2475, 1.4799])
 
 다만 정답이 일치해도, 심지어 logit이 완전히 동일해도 loss가 0이 되지는 않습니다. cross entropy의 최솟값은 0이 아니라 p 자체의 entropy이기 때문입니다. entropy는 변별력이 클수록 줄어듭니다.
 
-이 차이를 빼면 KL divergence가 됩니다. cross entropy는 p의 entropy와 forward KL의 합으로 분해할 수 있습니다. 수식 (2)는 KL에 대해서도 그대로 성립하며 논문은 cross entropy로 표기하고 kl을 언급하지 않았지만 실제로는 forward KL을 최소화하는 것과 같습니다.
+이 차이를 빼면 KL divergence가 됩니다. cross entropy는 p의 entropy와 forward KL의 합으로 분해할 수 있습니다. 수식 (2)는 KL에 대해서도 그대로 성립하며, 논문은 cross entropy로 표기하고 kl은 언급하지 않았지만 실제로는 forward KL을 최소화하는 것과 같습니다.
 
 $$C = -\sum_i p_i \log q_i = \underbrace{-\sum_i p_i \log p_i}_{H(p)} + \underbrace{\sum_i p_i \log \frac{p_i}{q_i}}_{\mathrm{KL}(p\,\|\,q)}$$
 
@@ -178,21 +180,23 @@ soft_loss = (T**2) * C
 
 # MSE와 비교
 
+수식 (4)에서 봤듯이 온도가 충분히 높으면 soft loss는 logit MSE와 같아집니다. 그렇다면 처음부터 두 logit의 MSE를 구하면 어떨까요?
+
 ```python
 with torch.no_grad():
     v = teacher(data)
 z = student(data)
 
-loss = F.mse_loss(v, z)
+loss = F.mse_loss(z, v)
 # or
 # loss = F.cross_entropy(p, q)
 ```
 
-distillation 자체가 목적이라면 복잡한 구현 없이 이처럼 두 logit 행렬의 MSE만 구해도 충분합니다. LLM처럼 정답 label이 없는 문제라면 hard loss 역시 필요하지 않습니다.
+구현이 훨씬 간단하고 실제로 distillation도 잘 됩니다. Hinton 이전에 Caruana 등이 모델 압축에 사용한 방식이 바로 이것이며, 논문은 이를 distillation의 특수한 경우로 설명합니다. 다만 KL과 완전히 같지는 않습니다.
 
-그러나 logit MSE는 꼬리 쪽의 작은 noise까지 똑같이 맞추려고 하는 문제가 있습니다. 반대로 softmax MSE를 취한다면 상위 한두 개 클래스만 보고 나머지는 무시하게 됩니다. KL은 그 중간에 있고 확률 차이만큼 보므로 꼬리는 작게 반영됩니다.
+logit MSE는 모든 클래스의 오차를 똑같이 취급하므로 꼬리 쪽의 작은 noise까지 똑같이 맞추려고 하는 문제가 있습니다. 반대로 softmax MSE를 취한다면 상위 한두 개 클래스만 보고 나머지는 무시하게 됩니다. KL은 그 중간에 있습니다. log 확률의 차이를 teacher 확률 p로 가중하므로 꼬리도 반영하지만 작게 반영합니다. 
 
-참고로 상단에 soft_loss 코드에서 T를 높이면 KL은 logit MSE에 가까워지고 1 이하로 낮출수록 정답 클래스 위주로 학습하게 됩니다.
+vocab이 10만 개가 넘는 LLM에서는 꼬리가 매우 길기 때문에 LLM distillation에서 MSE보다 KL 계열 loss를 주로 사용합니다. 참고로 상단에 soft_loss 코드에서 T를 높이면 KL은 logit MSE에 가까워지고 1 이하로 낮출수록 정답 클래스 위주로 학습하게 됩니다.
 
 # On-Policy의 Reverse KL과 비교
 
@@ -232,6 +236,6 @@ on-policy와 reverse KL로 학습하는 경우 student의 consistency가 처음�
 
 이를 응용해 SFT에서 On-Policy KD를 접목한 SDFT가 있습니다.
 
-<img src="https://github.com/user-attachments/assets/4104fa36-a733-462b-9aae-63d496a76e50" width="70%">
+<img src="https://github.com/user-attachments/assets/dfcd506b-9f0d-4e29-b510-f7063dc23450" width="70%">
 
 student 역할을 하는 모델이 생성한 시퀀스 (on-policy)를 프롬프트에 정답과 함께 teacher 모델에 제시하여, 두 logits의 reverse KL을 구한 뒤 학습하는 방식입니다. 이렇게 SDFT를 할 경우 naive SFT에 비해 Catastrophic Forgetting 문제가 확연히 줄어듭니다.
