@@ -2,7 +2,7 @@
 layout: wiki 
 title: Memory Bandwidth
 tags: ["MLOps & HPC"]
-last_modified_at: 2026/10/09 23:27:25
+last_modified_at: 2026/12/26 13:17:10
 last_modified_history:
   - 2026/10/08 초안 작성
 ---
@@ -30,8 +30,10 @@ last_modified_history:
 | M2 Macbook Air Memory | 100GB/s | LPDDR5 |
 | Samsung DDR5-5200 32GB 2채널(듀얼), 데스크탑 PC | 83.2GB/s | DDR5 |
 | M1 Macbook Pro 1TB SSD | 7.4GB/s read |
+| Kioxia Exceria Plus G3 2TB SSD | 5GB/s read |
 | M2 Macbook Air 1TB SSD | 2.8GB/s read |
 | HDMI 4K | 2.25GB/s |
 | HDMI | 1.25GB/s |
 | USB 3.1 Gen 2 | 1.25GB/s |
 | SanDisk Extreme SSD | 550MB/s read |
+| Seagate Barracuda 2TB HDD | 220MB/s read |
